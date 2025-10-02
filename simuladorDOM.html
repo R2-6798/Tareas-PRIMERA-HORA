@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Simulador de Motor de Renderizado</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            padding: 20px;
+            background-color: #e9ecef;
+            color: #343a40;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .main-container {
+            width: 90%;
+            max-width: 800px;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        h2, h3 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            margin-bottom: 15px;
+            padding: 15px;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            font-family: 'Consolas', monospace;
+            font-size: 14px;
+            resize: vertical;
+        }
+        
+        .button-group {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: background-color 0.3s, transform 0.2s;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+            transform: translateY(-2px);
+        }
+
+        #output {
+            border: 2px solid #ced4da;
+            margin-top: 20px;
+            padding: 20px;
+            min-height: 100px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            text-align: left;
+            overflow: auto;
+        }
+        
+        #guide {
+            text-align: left;
+            margin-top: 30px;
+            padding: 25px;
+            background-color: #f0f2f5;
+            border: 1px solid #e0e4e8;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 800px;
+            display: none;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+        
+        #guide ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+
+        #guide ul li {
+            background-color: #e9ecef;
+            margin-bottom: 8px;
+            padding: 10px;
+            border-left: 4px solid #007bff;
+            border-radius: 4px;
+        }
+
+        #guide code {
+            background-color: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Consolas', monospace;
+            color: #c82333;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <h2>⚡️ Simulador de Motor de Renderizado</h2>
+        <p>Escribe HTML simple abajo:</p>
+        <textarea id="htmlInput">&lt;h1&gt;Hola Mundo&lt;/h1&gt;
+&lt;p style="color: blue;"&gt;Este es un parrafo en azul.&lt;/p&gt;
+&lt;b&gt;Esto es texto en negrita.&lt;/b&gt;</textarea>
+        
+        <div class="button-group">
+            <button onclick="render()">Renderizar</button>
+            <button onclick="toggleGuide()">Mostrar/Ocultar Guía</button>
+        </div>
+        
+        <h3>🖼️ Output Renderizado:</h3>
+        <div id="output"></div>
+    </div>
+
+    <div id="guide">
+        <h3>Guía Rápida de HTML</h3>
+        <p>Este simulador te permite ver el resultado de tu código HTML en tiempo real. Aquí tienes una lista de comandos y colores que puedes usar para empezar a programar:</p>
+
+        <h4>Comandos (etiquetas HTML):</h4>
+        <ul>
+            <li><code>&lt;h1&gt;</code> a <code>&lt;h6&gt;</code>: Para títulos de diferentes tamaños.</li>
+            <li><code>&lt;p&gt;</code>: Para párrafos de texto.</li>
+            <li><code>&lt;b&gt;</code>: Para texto en **negrita**.</li>
+            <li><code>&lt;i&gt;</code>: Para texto en *cursiva*.</li>
+            <li><code>&lt;a href="URL"&gt;</code>: Para crear un enlace. Ejemplo: <code>&lt;a href="https://google.com"&gt;Ir a Google&lt;/a&gt;</code></li>
+            <li><code>&lt;br&gt;</code>: Para saltos de línea.</li>
+        </ul>
+
+        <h4>Colores Básicos (con el atributo <code>style</code>):</h4>
+        <p>Puedes cambiar el color del texto usando el atributo <code>style</code>. Escribe <code>style="color: color-name;"</code> dentro de la etiqueta.</p>
+        <ul>
+            <li><code>"color: red;"</code>: Rojo</li>
+            <li><code>"color: blue;"</code>: Azul</li>
+            <li><code>"color: green;"</code>: Verde</li>
+            <li><code>"color: orange;"</code>: Naranja</li>
+            <li><code>"color: purple;"</code>: Morado</li>
+        </ul>
+        <p>Ejemplo: <code>&lt;p style="color: green;"&gt;Texto verde.&lt;/p&gt;</code></p>
+    </div>
+
+    <script>
+        function render() {
+            const input = document.getElementById('htmlInput').value;
+            const output = document.getElementById('output');
+            output.innerHTML = ''; 
+            try {
+                output.innerHTML = input;
+            } catch (e) {
+                output.textContent = 'Error al renderizar HTML. Asegúrate de que el código es válido.';
+            }
+        }
+
+        function toggleGuide() {
+            const guide = document.getElementById('guide');
+            if (guide.style.display === "none" || guide.style.display === "") {
+                guide.style.display = "block";
+            } else {
+                guide.style.display = "none";
+            }
+        }
+    </script>
+</body>
+</html>

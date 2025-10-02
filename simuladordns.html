@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Simulador de Petición Web con VPN</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #2c3e50;
+        }
+
+        .container {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-top: 30px;
+            position: relative;
+            height: 350px;
+        }
+
+        .box {
+            background-color: white;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            padding: 20px;
+            width: 180px;
+            min-height: 150px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            position: relative;
+            margin: 10px;
+            transition: box-shadow 0.3s ease-in-out, border-color 0.3s;
+        }
+
+        .box h3 {
+            margin-top: 0;
+        }
+
+        .active {
+            border-color: #3498db;
+            box-shadow: 0 0 10px #3498db;
+        }
+        
+        .active-vpn {
+            border-color: #9b59b6; /* Nuevo color para el VPN */
+            box-shadow: 0 0 10px #9b59b6;
+        }
+
+        .highlight-success {
+            border-color: #2ecc71;
+            box-shadow: 0 0 10px #2ecc71;
+        }
+
+        .highlight-error {
+            border-color: #e74c3c;
+            box-shadow: 0 0 10px #e74c3c;
+        }
+
+        .packet {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: #3498db;
+            color: white;
+            line-height: 60px;
+            text-align: center;
+            font-weight: bold;
+            position: absolute;
+            top: 120px;
+            left: 0;
+            display: none;
+            transition: left 1.5s ease-in-out;
+            opacity: 0;
+            z-index: 10;
+        }
+
+        input, button {
+            padding: 10px;
+            font-size: 16px;
+            width: 300px;
+            margin: 10px 0;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            background-color: #3498db;
+            color: white;
+            cursor: pointer;
+            border: none;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #2980b9;
+        }
+
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        #log {
+            margin-top: 30px;
+            max-height: 200px;
+            overflow-y: auto;
+            text-align: left;
+            padding: 10px;
+            background: #fff;
+            border: 1px solid #ddd;
+            width: 80%;
+            margin-left: auto;
+            margin-right: auto;
+            border-radius: 6px;
+        }
+
+        .log-peticion { color: #3498db; }
+        .log-error { color: #e74c3c; }
+        .log-exito { color: #2ecc71; }
+        .log-vpn { color: #9b59b6; }
+    </style>
+</head>
+<body>
+    <h1>Simulador de Petición Web con VPN</h1>
+    <p>Ingresa una URL para simular como se resuelve y accede a un servidor.</p>
+    <input type="text" id="urlInput" placeholder="Ej: www.google.com">
+    <button id="simButton" onclick="startSimulation()">Iniciar Simulacion</button>
+    
+    <div class="container">
+        <div class="box" id="clienteBox">
+            <h3>Cliente</h3>
+            <p>Peticion inicial</p>
+        </div>
+        <div class="box" id="routerBox">
+            <h3>Router</h3>
+            <p>Dirige el tráfico</p>
+        </div>
+        <div class="box" id="vpnBox">
+            <h3>Servidor VPN</h3>
+            <p>Cifra el tráfico</p>
+        </div>
+        <div class="box" id="dnsBox">
+            <h3>Servidor DNS</h3>
+            <p>Resuelve la IP</p>
+        </div>
+        <div class="box" id="servidorBox">
+            <h3>Servidor Web</h3>
+            <p>Responde a la peticion</p>
+        </div>
+        <div id="packet" class="packet">Datos</div>
+    </div>
+
+    <div id="log"></div>
+
+    <script>
+        const tablaDNS = {
+            "www.google.com": "142.250.190.36",
+            "www.facebook.com": "157.240.229.35",
+            "www.youtube.com": "142.250.188.174",
+            "www.wikipedia.org": "208.80.154.224",
+            "www.twitter.com": "104.244.42.129"
+        };
+
+        const packet = document.getElementById('packet');
+        const simButton = document.getElementById('simButton');
+        const clienteBox = document.getElementById('clienteBox');
+        const routerBox = document.getElementById('routerBox');
+        const vpnBox = document.getElementById('vpnBox');
+        const dnsBox = document.getElementById('dnsBox');
+        const servidorBox = document.getElementById('servidorBox');
+
+        const delay = ms => new Promise(res => setTimeout(res, ms));
+
+        function log(message, type) {
+            const logDiv = document.getElementById('log');
+            const p = document.createElement('p');
+            p.textContent = message;
+            if (type) {
+                p.className = `log-${type}`;
+            }
+            logDiv.appendChild(p);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function destacarElemento(id, clase) {
+            const el = document.getElementById(id);
+            el.classList.add(clase);
+            setTimeout(() => el.classList.remove(clase), 1000);
+        }
+
+        async function moverPaquete(targetBox, texto, color) {
+            const targetPosition = targetBox.offsetLeft + (targetBox.offsetWidth / 2) - (packet.offsetWidth / 2);
+            packet.innerText = texto;
+            packet.style.backgroundColor = color;
+            packet.style.left = targetPosition + 'px';
+            return delay(1500);
+        }
+
+        async function startSimulation() {
+            simButton.disabled = true;
+            document.getElementById('log').innerHTML = "";
+
+            const url = document.getElementById("urlInput").value.trim().toLowerCase();
+            if (!url) {
+                log("⚠️ Por favor, ingresa una URL valida.", "error");
+                simButton.disabled = false;
+                return;
+            }
+
+            // Petición inicial del cliente
+            const clientePos = clienteBox.offsetLeft + (clienteBox.offsetWidth / 2) - (packet.offsetWidth / 2);
+            packet.style.display = 'block';
+            packet.style.opacity = '1';
+            packet.style.left = clientePos + 'px';
+            log(`🌐 Cliente envia peticion para ${url}.`, "peticion");
+            destacarElemento("clienteBox", "active");
+            await delay(1000);
+
+            // Viaje al router
+            log(`📡 Router recibe la peticion de ${url}.`, "peticion");
+            destacarElemento("routerBox", "active");
+            await moverPaquete(routerBox, "Petición", "#3498db");
+
+            // Viaje al servidor VPN
+            log(`🛡️ Router redirige la peticion al Servidor VPN.`, "vpn");
+            destacarElemento("vpnBox", "active-vpn");
+            await moverPaquete(vpnBox, "Cifrando...", "#9b59b6");
+            
+            // Viaje al servidor DNS
+            log(`🔎 Servidor VPN envia la peticion (cifrada) al Servidor DNS.`, "vpn");
+            destacarElemento("dnsBox", "active");
+            await moverPaquete(dnsBox, "Petición DNS", "#3498db");
+
+            await delay(1500);
+
+            // Resolución DNS
+            if (tablaDNS[url]) {
+                const ip = tablaDNS[url];
+                log(`✅ DNS resolvió la IP: ${ip}`, "exito");
+                destacarElemento("dnsBox", "highlight-success");
+                
+                // Respuesta del DNS a la VPN
+                log(`↩️ DNS envia IP a la VPN.`, "exito");
+                await moverPaquete(vpnBox, "Respuesta", "#2ecc71");
+                destacarElemento("vpnBox", "active-vpn");
+                
+                // Respuesta de la VPN al cliente
+                log(`🔓 VPN descifra y envia IP de vuelta al Cliente.`, "vpn");
+                await moverPaquete(routerBox, "Respuesta", "#2ecc71");
+                destacarElemento("routerBox", "active");
+                await moverPaquete(clienteBox, "IP", "#2ecc71");
+                destacarElemento("clienteBox", "active");
+                
+                await delay(1000);
+
+                // Cliente envia petición al servidor web (a traves del router y VPN)
+                log(`➡️ Cliente envia peticion al servidor ${ip} (a traves de VPN).`, "peticion");
+                await moverPaquete(routerBox, "Petición HTTP", "#e74c3c");
+                destacarElemento("routerBox", "active");
+                await moverPaquete(vpnBox, "Cifrando...", "#9b59b6");
+                destacarElemento("vpnBox", "active-vpn");
+                await moverPaquete(servidorBox, "Petición", "#e74c3c");
+                destacarElemento("servidorBox", "active");
+
+                // Servidor responde
+                await delay(1500);
+                log(`🎉 Servidor web respondió con exito.`, "exito");
+                
+                // Respuesta del servidor al cliente (a traves del router y VPN)
+                await moverPaquete(vpnBox, "Respuesta", "#2ecc71");
+                destacarElemento("vpnBox", "active-vpn");
+                await moverPaquete(routerBox, "Respuesta", "#2ecc71");
+                destacarElemento("routerBox", "active");
+                await moverPaquete(clienteBox, "Datos", "#2ecc71");
+                destacarElemento("clienteBox", "highlight-success");
+
+            } else {
+                // Error: URL no encontrada
+                log(`❌ URL no encontrada en la tabla DNS. Peticion fallida.`, "error");
+                destacarElemento("dnsBox", "highlight-error");
+                await delay(1000);
+                
+                log(`↩️ DNS envia mensaje de error de vuelta al Cliente.`, "error");
+                await moverPaquete(routerBox, "Error", "#e74c3c");
+                destacarElemento("routerBox", "active");
+                await moverPaquete(clienteBox, "Error", "#e74c3c");
+                destacarElemento("clienteBox", "highlight-error");
+            }
+            
+            await delay(1000);
+            packet.style.opacity = '0';
+            simButton.disabled = false;
+        }
+    </script>
+</body>
+</html>
